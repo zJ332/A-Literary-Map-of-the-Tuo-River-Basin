@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="./resources/ol.css">
+        <link rel="stylesheet" href="resources/fontawesome-all.min.css">
+        <link href="resources/photon-geocoder-autocomplete.min.css" rel="stylesheet">
+        <link rel="stylesheet" href="./resources/ol-layerswitcher.css">
+        <link rel="stylesheet" href="./resources/qgis2web.css">
+        <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap');
+        * { box-sizing: border-box; }
+        html, body, #map { width: 100%; height: 100%; padding: 0; margin: 0; overflow: hidden; }
+        .ol-popup { display: none !important; }
+        .ol-control > * { background-color: rgba(20,40,70,0.8)!important; color: #e8d5b0!important; border-radius: 8px!important; }
+        .ol-control > *:hover { background-color: rgba(255,215,150,0.2)!important; color: #ffd796!important; }
+        .ol-control { background-color: rgba(20,40,70,0.5) !important; border-radius: 12px!important; padding: 2px !important; border: 1px solid rgba(255,215,150,0.15)!important; }
+        .dynasty-card { cursor: pointer; transition: all 0.2s ease; }
+        .dynasty-card:hover { transform: translateX(5px); background: rgba(201,168,76,0.3)!important; }
+        .poet-card { cursor: pointer; transition: all 0.2s ease; }
+        .poet-card:hover { transform: translateY(-2px); background: rgba(201,168,76,0.2)!important; border-color: #c9a84c!important; }
+        .highlight-element { animation: pulse-glow 1.5s infinite !important; border: 2px solid #ffd796 !important; box-shadow: 0 0 20px rgba(255,215,150,0.5) !important; }
+        @keyframes pulse-glow { 0%,100%{box-shadow:0 0 10px rgba(255,215,150,0.3);border-color:#c9a84c;} 50%{box-shadow:0 0 30px rgba(255,215,150,0.7);border-color:#ffd796;} }
+        .guide-tooltip { position:absolute; background:linear-gradient(135deg,#c9a84c,#e8c96a); color:#0a1628; padding:10px 18px; border-radius:25px; font-size:14px; font-weight:bold; z-index:2000; box-shadow:0 10px 30px rgba(201,168,76,0.4); pointer-events:none; white-space:nowrap; }
+        #team-credit { position:absolute; bottom:5px; right:10px; z-index:999; color:#a0c0e0; font-size:12px; font-family:'Noto Serif SC',serif; text-decoration:none; cursor:pointer; background:transparent; border:none; text-shadow:0 1px 3px rgba(0,0,0,0.5); }
+        #team-credit:hover { color:#ffd796; }
+        </style>
+        <title>沱江流域古代文人地图</title>
+    </head>
+    <body>
+        <div id="map">
+            <div id="popup" class="ol-popup"><a href="#" id="popup-closer" class="ol-popup-closer"></a><div id="popup-content"></div></div>
+        </div>
+        
+        <!-- 右下角团队署名 -->
+        <a id="team-credit" onclick="showTeamIntro()">沱江文脉小组制作</a>
+        
+        <div id="left-panel" style="position:absolute;top:15px;left:15px;z-index:1000;width:290px;font-family:'Noto Serif SC','Microsoft YaHei',serif;filter:drop-shadow(0 20px 40px rgba(0,0,0,0.4));">
+            <div class="panel-header" style="background:linear-gradient(135deg,rgba(20,40,70,0.9),rgba(40,70,110,0.9));backdrop-filter:blur(15px);border:1px solid rgba(255,215,150,0.2);border-radius:16px 16px 0 0;padding:16px 18px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <h1 onclick="showOverview()" style="font-family:'Noto Serif SC',serif;font-weight:600;letter-spacing:2px;text-shadow:0 2px 10px rgba(0,0,0,0.3);color:#ffd796;cursor:pointer;margin:0;font-size:20px;">沱江流域古代文人地图</h1>
+                    <div style="display:flex;gap:8px;">
+                        <button id="intro-btn" onclick="toggleIntro()" style="opacity:0.8;color:#e8d5b0;background:none;border:none;cursor:pointer;font-size:14px;"><span id="toggle-icon">▼</span></button>
+                        <button onclick="toggleLeftPanel()" style="opacity:0.8;color:#e8d5b0;background:none;border:none;cursor:pointer;font-size:14px;">◀</button>
+                    </div>
+                </div>
+                <div style="display:flex;gap:8px;margin-top:12px;">
+                    <button onclick="showOverview()" style="flex:1;background:rgba(201,168,76,0.2);border:1px solid rgba(255,215,150,0.3);color:#ffd796;cursor:pointer;font-size:12px;padding:8px 10px;border-radius:20px;">📋 文人总览</button>
+                </div>
+            </div>
+            <div id="project-intro" style="display:none;padding:16px 18px;font-size:13px;line-height:1.9;max-height:320px;overflow-y:auto;background:rgba(20,35,60,0.7);backdrop-filter:blur(12px);color:#fff;border-bottom:1px solid rgba(255,215,150,0.2);">
+                <p style="margin:0;text-indent:2em;">沱江，是长江左岸的一级支流，也是四川省腹部地区的重要河流之一。它发源于德阳市绵竹市清平镇，自北向南蜿蜒而下，河流全长638公里，流域面积广阔，滋养着川中大地。</p>
+                <p style="margin:12px 0 0 0;text-indent:2em;">四川境内，沱江流域50平方公里及以上的河流共有151条，总长达6431公里，主要支流包括釜溪河、资水河、球溪河-龙水河、石亭江、青白江、濑溪河、毗河等。</p>
+                <p style="margin:12px 0 0 0;text-indent:2em;">沱江干流自源头起，流经德阳市、成都市、资阳市、内江市、自贡市、泸州市共6个市、18个县（市、区）。其中，源头至金堂县官仓镇河段又称绵远河，官仓镇至三星镇河段称北河，三星镇以下统称沱江，最终在泸州市城区注入长江，河口处多年平均流量为454立方米/秒。</p>
+                <p style="margin:12px 0 0 0;text-indent:2em;">沱江不仅是一条地理意义上的河流，更是一条流淌着千年文脉的人文走廊。从汉代的辞赋、唐宋的诗篇，到明清的文集，沱江两岸孕育了无数文人墨客。本数字人文项目以沱江流域为空间范围，系统整理了历代与沱江相关的文人及其作品，尝试以地图为载体，将文学人物与其地理空间相连接，呈现沱江流域人文分布的时空图景。</p>
+                <p style="margin:12px 0 0 0;font-size:11px;color:#a0b0c8;">（资料补充见文档：https://www.kdocs.cn/l/coMH8oIHZNsm）</p>
+            </div>
+            <div style="padding:14px 16px;background:rgba(15,30,50,0.6);backdrop-filter:blur(10px);border-left:1px solid rgba(255,215,150,0.15);border-right:1px solid rgba(255,215,150,0.15);">
+                <div style="font-size:13px;color:#c9a84c;font-weight:bold;margin-bottom:10px;">🔍 搜索文人</div>
+                <input type="text" id="search-input" placeholder="输入姓名搜索..." style="width:100%;padding:10px 12px;border-radius:20px;font-size:13px;background:rgba(10,25,45,0.6);border:1px solid rgba(255,215,150,0.25);color:#fff;outline:none;" onkeypress="if(event.keyCode===13)searchPoet()">
+                <button onclick="searchPoet()" style="width:100%;margin-top:10px;padding:10px;border-radius:20px;font-size:13px;background:linear-gradient(135deg,#c9a84c,#e8c96a);color:#0a1628;font-weight:bold;border:none;box-shadow:0 4px 15px rgba(201,168,76,0.3);cursor:pointer;">搜索</button>
+                <div id="search-results" style="display:none;margin-top:10px;color:#fff;"></div>
+            </div>
+            <div style="padding:14px 16px;background:rgba(15,30,50,0.6);backdrop-filter:blur(10px);border:1px solid rgba(255,215,150,0.1);border-top:none;border-radius:0 0 16px 16px;">
+                <div style="font-size:13px;color:#c9a84c;font-weight:bold;margin-bottom:10px;">🏷️ 朝代筛选</div>
+                <select id="dynasty" onchange="filterDynasty()" style="width:100%;padding:10px 12px;border-radius:20px;font-size:13px;background:rgba(10,25,45,0.7);border:1px solid rgba(255,215,150,0.25);color:#fff;outline:none;">
+                    <option value="all" selected>全部朝代</option>
+                    <option value="周">周</option><option value="汉">汉</option><option value="三国">三国</option>
+                    <option value="五代十国">五代十国</option><option value="唐">唐</option><option value="宋">宋</option>
+                    <option value="元">元</option><option value="明">明</option><option value="清">清</option>
+                </select>
+            </div>
+        </div>
+
+        <button id="expand-panel-btn" onclick="toggleLeftPanel()" style="display:none;position:absolute;top:15px;left:15px;z-index:1000;padding:12px 18px;border-radius:30px;background:linear-gradient(135deg,rgba(20,40,70,0.85),rgba(40,70,110,0.85));backdrop-filter:blur(15px);border:1px solid rgba(255,215,150,0.3);color:#e8d5b0;cursor:pointer;font-family:'Noto Serif SC',serif;">📖 沱江流域古代文人地图 ▶</button>
+
+        <div style="position:absolute;top:15px;right:15px;z-index:1000;display:flex;flex-direction:column;gap:12px;align-items:flex-end;">
+            <button id="music-btn" onclick="toggleMusic()" style="width:48px;height:48px;border-radius:50%;font-size:22px;background:linear-gradient(135deg,rgba(20,40,70,0.85),rgba(40,70,110,0.85));backdrop-filter:blur(15px);border:1px solid rgba(255,215,150,0.3);color:#fff;cursor:pointer;">🎵</button>
+            <button id="skip-guide-btn" onclick="skipGuide()" style="padding:8px 16px;border-radius:30px;display:none;background:rgba(20,40,70,0.8);backdrop-filter:blur(10px);border:1px solid rgba(255,215,150,0.3);color:#e8d5b0;cursor:pointer;font-family:'Noto Serif SC',serif;">⏭ 跳过引导</button>
+        </div>
+
+        <div style="position:absolute;bottom:80px;right:25px;z-index:1000;">
+            <div onclick="toggleAssistant()" style="width:85px;height:85px;border-radius:50%;overflow:hidden;cursor:pointer;border:3px solid #c9a84c;background:#1a2a4a;">
+                <img src="avatar2.jpg" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                <span style="font-size:45px;display:none;align-items:center;justify-content:center;width:100%;height:100%;">👧</span>
+            </div>
+            <div id="chat-bubble" style="display:none;position:absolute;bottom:100px;right:0;width:320px;border-radius:20px;overflow:hidden;background:rgba(20,40,70,0.9);backdrop-filter:blur(20px);border:1px solid rgba(255,215,150,0.25);cursor:pointer;font-family:'Noto Serif SC',serif;">
+                <div style="background:linear-gradient(135deg,rgba(30,60,90,0.95),rgba(50,80,120,0.95));padding:12px 16px;display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,215,150,0.3);">
+                    <span style="font-size:14px;font-weight:bold;color:#ffd796;">🎓 沱江导游 · 小沱</span>
+                    <span id="bubble-close" style="cursor:pointer;font-size:20px;opacity:0.8;color:#fff;">&times;</span>
+                </div>
+                <div style="padding:18px;"><p id="chat-text" style="margin:0;font-size:14px;color:#fff;line-height:1.9;"></p><div style="margin-top:14px;font-size:11px;text-align:center;color:#a0b0c8;">💬 点击此处继续</div></div>
+            </div>
+        </div>
+
+        <script src="resources/qgis2web_expressions.js"></script>
+        <script src="./resources/functions.js"></script>
+        <script src="./resources/ol.js"></script>
+        <script src="./resources/ol-layerswitcher.js"></script>
+        <script src="resources/photon-geocoder-autocomplete.min.js"></script>
+        <script src="layers/_1.js"></script><script src="layers/_2.js"></script><script src="layers/_3.js"></script><script src="layers/_4.js"></script><script src="layers/_5.js"></script><script src="layers/_6.js"></script><script src="layers/_7.js"></script><script src="layers/_8.js"></script><script src="layers/_9.js"></script><script src="layers/_10.js"></script>
+        <script src="styles/_1_style.js"></script><script src="styles/_2_style.js"></script><script src="styles/_3_style.js"></script><script src="styles/_4_style.js"></script><script src="styles/_5_style.js"></script><script src="styles/_6_style.js"></script><script src="styles/_7_style.js"></script><script src="styles/_8_style.js"></script><script src="styles/_9_style.js"></script><script src="styles/_10_style.js"></script>
+        <script src="./layers/layers.js" type="text/javascript"></script> 
+        <script src="./resources/Autolinker.min.js"></script>
+        <script src="./resources/qgis2web.js"></script>
+
+        <script>
+        var bgMusic=null, musicPlaying=false, panelExpanded=true;
+        var active=false, curStep=0;
+        var searchResultsData=[], currentLocationGroups={}, currentLocationName='';
+        var dynastyLayers={}, overviewPoets=[];
+        var initDone=false;
+        var tooltipEl=null, riverAnim=null;
+        var teamPopup=null;
+
+        var dynastyColors={
+            '周':'#8B4513','汉':'#B22222','三国':'#8B0000',
+            '五代十国':'#654321','唐':'#B8860B','宋':'#2F4F4F',
+            '元':'#191970','明':'#4A0080','清':'#006666'
+        };
+
+        function buildDynastyLayers(){ dynastyLayers={ '明':typeof lyr__1!=='undefined'?lyr__1:null, '五代十国':typeof lyr__3!=='undefined'?lyr__3:null, '清':typeof lyr__4!=='undefined'?lyr__4:null, '元':typeof lyr__5!=='undefined'?lyr__5:null, '宋':typeof lyr__6!=='undefined'?lyr__6:null, '唐':typeof lyr__7!=='undefined'?lyr__7:null, '三国':typeof lyr__8!=='undefined'?lyr__8:null, '汉':typeof lyr__9!=='undefined'?lyr__9:null, '周':typeof lyr__10!=='undefined'?lyr__10:null }; }
+        function doInit(){ if(initDone) return; if(!window.map||typeof lyr__1==='undefined'){ setTimeout(doInit,300); return; } initDone=true; console.log('🚀 初始化...'); buildDynastyLayers(); if(typeof doHover!=='undefined') doHover=false; if(typeof doHighlight!=='undefined') doHighlight=false; disableQGISPopup(); keepQGISPopupDisabled(); setupMapClickHandler(); bindBubbleEvents(); addIconLayer(); console.log('✅ 完成'); }
+
+        function initMusic(){ if(bgMusic) return; try{ bgMusic=new Audio('music.mp3'); bgMusic.loop=true; bgMusic.volume=0.6; }catch(e){} }
+        function playMusic(){ if(!bgMusic) initMusic(); if(!bgMusic) return; if(!musicPlaying){ bgMusic.play().then(function(){ musicPlaying=true; var btn=document.getElementById('music-btn'); if(btn){btn.style.background='linear-gradient(135deg,#c9a84c,#e8c96a)';btn.textContent='🎶';} }).catch(function(){}); } }
+        function toggleMusic(){ if(!bgMusic) initMusic(); if(!bgMusic) return; var btn=document.getElementById('music-btn'); if(musicPlaying){ bgMusic.pause(); btn.style.background='linear-gradient(135deg,rgba(20,40,70,0.85),rgba(40,70,110,0.85))'; btn.textContent='🎵'; musicPlaying=false; } else { bgMusic.play().then(function(){ btn.style.background='linear-gradient(135deg,#c9a84c,#e8c96a)'; btn.textContent='🎶'; musicPlaying=true; }).catch(function(){}); } }
+
+        var steps=[];
+        function initGuide(){ steps=[ { text:"您好！欢迎来到沱江流域古代文人地图。" }, { text:"我是数字导览员小沱，很高兴为您介绍这份跨越千年的文人地理画卷。" }, { text:"沱江全长638公里，流经德阳、成都、资阳、内江、自贡、泸州6市18县。", action:function(){ flyToRiver(); showTooltip('👆 这就是沱江',window.innerWidth/2-80,200); } }, { text:"点击标题旁的箭头按钮可展开项目介绍。", action:function(){ clearRiverAnim(); highlightElement('#intro-btn'); showTooltip('点击这里查看项目介绍',270,60); } }, { text:"这条河流滋养了川中大地，哺育了无数文人墨客。", action:function(){ animateRiver(); showTooltip('✨ 沱江从源头到长江',window.innerWidth/2-100,250); } }, { text:"可通过下方朝代筛选菜单按朝代查看。", action:function(){ clearRiverAnim(); highlightElement('#filter-area'); showTooltip('← 按朝代筛选',310,350); } }, { text:"搜索框输入姓名，快速找到文人。", action:function(){ clearRiverAnim(); highlightElement('#search-area'); showTooltip('← 搜索文人',310,250); } }, { text:"点击地图标记先显示朝代分布，再选择查看具体文人。", action:function(){ clearRiverAnim(); showTooltip('点击地图上的标记开始探索吧！',window.innerWidth/3,window.innerHeight/2-30); } }, { text:"希望这份地图能带您走进沱江的文脉深处，祝您浏览愉快！", action:function(){ clearRiverAnim(); } } ]; }
+        function clearHighlights(){ document.querySelectorAll('.highlight-element').forEach(function(el){el.classList.remove('highlight-element');}); if(tooltipEl){tooltipEl.remove();tooltipEl=null;} }
+        function highlightElement(sel){ clearHighlights(); var el=document.querySelector(sel); if(el) el.classList.add('highlight-element'); }
+        function showTooltip(text,x,y){ if(tooltipEl) tooltipEl.remove(); tooltipEl=document.createElement('div'); tooltipEl.className='guide-tooltip'; tooltipEl.innerText=text; tooltipEl.style.left=x+'px'; tooltipEl.style.top=y+'px'; document.body.appendChild(tooltipEl); }
+        function toggleAssistant(){ var b=document.getElementById('chat-bubble'),s=document.getElementById('skip-guide-btn'); if(!b.style.display||b.style.display==='none'){ b.style.display='block'; s.style.display='block'; if(!active){ active=true; curStep=0; initGuide(); playMusic(); showStep(curStep); } } else { b.style.display='none'; s.style.display='none'; clearHighlights(); clearRiverAnim(); active=false; } }
+        function showStep(i){ if(i>=steps.length){ document.getElementById('chat-text').innerText="引导结束！点击地图标记开始探索吧~"; clearHighlights(); clearRiverAnim(); setTimeout(function(){ document.getElementById('chat-bubble').style.display='none'; document.getElementById('skip-guide-btn').style.display='none'; active=false; },3000); return; } document.getElementById('chat-text').innerText=steps[i].text; clearHighlights(); if(steps[i].action) steps[i].action(); }
+        function nextGuide(){ curStep++; showStep(curStep); }
+        function skipGuide(){ clearRiverAnim(); active=false; document.getElementById('chat-bubble').style.display='none'; document.getElementById('skip-guide-btn').style.display='none'; clearHighlights(); }
+        function bindBubbleEvents(){ var bubble=document.getElementById('chat-bubble'); if(bubble){ bubble.addEventListener('click',function(e){ if(e.target.id==='bubble-close'){ toggleAssistant(); return; } if(active) nextGuide(); }); } }
+        function flyToRiver(){ if(window.map) map.getView().animate({ center:ol.proj.fromLonLat([105 ,29.8]), zoom:8 }); if(typeof lyr__2!=='undefined') lyr__2.setVisible(true); }
+        function animateRiver(){ flyToRiver(); if(typeof lyr__2!=='undefined'){ var o=0; var anim=function(){ o=(o+2)%40; lyr__2.setStyle(new ol.style.Style({ stroke:new ol.style.Stroke({ color:'#ffd796',width:4,lineDash:[15,10],lineDashOffset:o }) })); riverAnim=requestAnimationFrame(anim); }; anim(); setTimeout(function(){ clearRiverAnim(); },5000); } }
+        function clearRiverAnim(){ if(riverAnim) cancelAnimationFrame(riverAnim); if(typeof lyr__2!=='undefined'){ lyr__2.setStyle(new ol.style.Style({ stroke:new ol.style.Stroke({ color:'#c9a84c',width:3 }) })); } }
+
+        function toggleLeftPanel(){ var p=document.getElementById('left-panel'),b=document.getElementById('expand-panel-btn'); if(panelExpanded){ p.style.display='none'; b.style.display='block'; panelExpanded=false; } else { p.style.display='block'; b.style.display='none'; panelExpanded=true; } }
+        function toggleIntro(){ var i=document.getElementById('project-intro'),icon=document.getElementById('toggle-icon'); if(!i.style.display||i.style.display==='none'){ i.style.display='block'; icon.innerHTML='▲'; } else { i.style.display='none'; icon.innerHTML='▼'; } }
+
+        function filterDynasty(){ var sel=document.getElementById('dynasty').value; for(var k in dynastyLayers){ if(dynastyLayers[k]){ dynastyLayers[k].setVisible(false); var il=dynastyLayers[k].get('iconLayer'); if(il) il.setVisible(false); } } if(sel==='all'){ for(var k in dynastyLayers){ if(dynastyLayers[k]){ dynastyLayers[k].setVisible(true); var il=dynastyLayers[k].get('iconLayer'); if(il) il.setVisible(true); } } } else if(dynastyLayers[sel]){ dynastyLayers[sel].setVisible(true); var il=dynastyLayers[sel].get('iconLayer'); if(il) il.setVisible(true); } if(typeof lyr__2!=='undefined') lyr__2.setVisible(true); }
+        function resetAllDynasty(){ for(var k in dynastyLayers){ if(dynastyLayers[k]){ dynastyLayers[k].setVisible(true); var il=dynastyLayers[k].get('iconLayer'); if(il) il.setVisible(true); } } var sel=document.getElementById('dynasty'); if(sel) sel.value='all'; if(typeof lyr__2!=='undefined') lyr__2.setVisible(true); }
+
+        function disableQGISPopup(){ var p=document.getElementById('popup'); if(p){ p.style.display='none'; p.style.visibility='hidden'; } if(typeof doHover!=='undefined') doHover=false; if(typeof doHighlight!=='undefined') doHighlight=false; }
+        function keepQGISPopupDisabled(){ setInterval(function(){ var p=document.getElementById('popup'); if(p){ if(p.style.display!=='none') p.style.display='none'; } },500); }
+
+        function createSealIcon(color,size){ size=size||22; var c=document.createElement('canvas'); c.width=size; c.height=size; var ctx=c.getContext('2d'); var cx=size/2,cy=size/2,ir=size/2-2.5; ctx.beginPath(); ctx.arc(cx,cy,ir,0,Math.PI*2); ctx.fillStyle=color; ctx.fill(); ctx.beginPath(); ctx.arc(cx,cy,ir,0,Math.PI*2); ctx.strokeStyle='rgba(255,255,255,0.4)'; ctx.lineWidth=1.2; ctx.setLineDash([2.5,2]); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle='#F5DEB3'; ctx.font='bold '+Math.floor(size*0.35)+'px "Noto Serif SC",serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('文',cx,cy); return c; }
+        function addIconLayer(){ if(!window.map){ setTimeout(addIconLayer,500); return; } console.log('🎨 添加图标层...'); var order=['周','汉','三国','五代十国','唐','宋','元','明','清']; var gt=0; order.forEach(function(d){ var l=dynastyLayers[d]; if(!l){ console.warn('⚠️ '+d+' 图层不存在'); return; } var color=dynastyColors[d]||'#4a3728'; try{ var fs=l.getSource().getFeatures(); console.log('  📍 '+d+': '+fs.length+' 个, 颜色='+color); var iconFeatures=[]; fs.forEach(function(f){ var geom=f.getGeometry(); if(!geom) return; var coord=geom.getCoordinates(); if(!coord) return; var icon=createSealIcon(color,22); var iconFeature=new ol.Feature({ geometry:new ol.geom.Point(coord) }); iconFeature.setStyle(new ol.style.Style({ image:new ol.style.Icon({ img:icon,imgSize:[icon.width,icon.height],anchor:[0.5,0.5],anchorXUnits:'fraction',anchorYUnits:'fraction' }), zIndex:200 })); iconFeature.set('dynasty',d); iconFeatures.push(iconFeature); gt++; }); var iconSource=new ol.source.Vector({ features:iconFeatures }); var iconL=new ol.layer.Vector({ source:iconSource, zIndex:200, declutter:false }); iconL.set('dynasty',d); l.set('iconLayer',iconL); map.addLayer(iconL); }catch(e){ console.error('  ❌ '+d+': '+e.message); } }); console.log('📊 图标层总计: '+gt+' 个标记'); }
+
+        function groupPoetsByLocation(fs){ var gs={}; fs.forEach(function(it){ var loc=it.feature.get('籍贯(现代)')||it.feature.get('籍贯(原名)')||'未知地点'; if(!gs[loc]) gs[loc]={ location:loc,dynasties:{},allFeatures:[] }; var d=it.dynasty; if(!gs[loc].dynasties[d]) gs[loc].dynasties[d]=[]; gs[loc].dynasties[d].push(it); gs[loc].allFeatures.push(it); }); return gs; }
+        function setupMapClickHandler(){ if(!window.map){ setTimeout(setupMapClickHandler,500); return; } var pl=[]; for(var k in dynastyLayers){ if(dynastyLayers[k]) pl.push({ layer:dynastyLayers[k],dynasty:k }); } if(pl.length===0) return; map.on('singleclick',function(evt){ var pe=document.getElementById('popup'); if(pe) pe.style.display='none'; var cl=[]; pl.forEach(function(p){ if(!p.layer||!p.layer.getVisible()) return; map.forEachFeatureAtPixel(evt.pixel,function(f,lo){ if(lo===p.layer) cl.push({ feature:f,layer:p.layer,dynasty:p.dynasty }); }); }); if(cl.length>0){ var gs=groupPoetsByLocation(cl); var lk=Object.keys(gs)[0]; if(lk) showLevel1Popup(gs,lk,evt.coordinate); } }); }
+
+        function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;').replace(/"/g,'&quot;'); }
+        function showLevel1Popup(gs,lk,coord){ var g=gs[lk]; if(!g) return; currentLocationGroups=gs; currentLocationName=g.location; var ds=Object.keys(g.dynasties); var ord=['周','汉','三国','五代十国','唐','宋','元','明','清']; ds.sort(function(a,b){ return ord.indexOf(a)-ord.indexOf(b); }); var h='<div style="background:linear-gradient(135deg,#0d1f3a,#1a3050);padding:18px;color:#ffd796;display:flex;justify-content:space-between;align-items:center;border-radius:20px 20px 0 0;">'; h+='<div><h3 style="margin:0;">📍 '+escHtml(currentLocationName)+'</h3><p style="margin:5px 0 0 0;font-size:13px;color:#ffffff;">共 <strong style="color:#ffd796;">'+g.allFeatures.length+'</strong> 位文人</p></div>'; h+='<span onclick="closeLevelPopup()" style="cursor:pointer;font-size:24px;color:#ffffff;">&times;</span></div>'; h+='<div style="padding:20px;background:rgba(5,15,30,0.98);border-radius:0 0 20px 20px;"><div style="font-size:14px;color:#c9a84c;margin-bottom:12px;">📅 请选择朝代：</div>'; h+='<div class="dynasty-card" onclick="showLevel2Poets(\'all\',\''+escHtml(lk)+'\')" style="padding:14px;margin:8px 0;background:rgba(201,168,76,0.15);border-radius:12px;cursor:pointer;border:1px solid rgba(255,215,150,0.3);color:#ffffff;">📚 全部朝代 ('+g.allFeatures.length+'人)</div>'; ds.forEach(function(d){ h+='<div class="dynasty-card" onclick="showLevel2Poets(\''+escHtml(d)+'\',\''+escHtml(lk)+'\')" style="padding:14px;margin:8px 0;background:rgba(201,168,76,0.08);border-radius:12px;cursor:pointer;border:1px solid rgba(255,215,150,0.2);color:#ffffff;">🏛️ '+d+' ('+g.dynasties[d].length+'人)</div>'; }); h+='</div>'; var pop=getLevelPopup(); pop.innerHTML=h; pop.style.display='block'; centerPopup(pop); if(coord) map.getView().animate({ center:coord,zoom:Math.max(map.getView().getZoom(),12),duration:500 }); }
+        function showLevel2Poets(dynasty,lk){ var g=currentLocationGroups[lk]; if(!g) return; var pts=dynasty==='all'?g.allFeatures.slice():(g.dynasties[dynasty]||[]).slice(); pts.sort(function(a,b){ return (a.feature.get('姓名')||'').localeCompare(b.feature.get('姓名')||'','zh'); }); if(dynasty!=='all'){ for(var k in dynastyLayers){ if(dynastyLayers[k]) dynastyLayers[k].setVisible(false); } if(dynastyLayers[dynasty]) dynastyLayers[dynasty].setVisible(true); document.getElementById('dynasty').value=dynasty; } else { resetAllDynasty(); } if(typeof lyr__2!=='undefined') lyr__2.setVisible(true); var tt=dynasty==='all'?'全部朝代':dynasty; var h='<div style="background:linear-gradient(135deg,#0d1f3a,#1a3050);padding:18px;color:#ffd796;display:flex;justify-content:space-between;align-items:center;border-radius:20px 20px 0 0;">'; h+='<div style="display:flex;align-items:center;gap:10px;"><span onclick="goBackToLevel1(\''+escHtml(lk)+'\')" style="cursor:pointer;font-size:20px;color:#ffffff;">◀</span><div><h3 style="margin:0;">'+tt+' · '+lk+'</h3><p style="margin:5px 0 0 0;font-size:13px;color:#ffffff;">共 <strong style="color:#ffd796;">'+pts.length+'</strong> 位</p></div></div>'; h+='<span onclick="closeLevelPopup()" style="cursor:pointer;font-size:24px;color:#ffffff;">&times;</span></div>'; h+='<div style="padding:20px;background:rgba(5,15,30,0.98);border-radius:0 0 20px 20px;max-height:400px;overflow-y:auto;">'; pts.forEach(function(p,i){ var nm=p.feature.get('姓名')||'未知'; var pd=p.feature.get('朝代')||p.dynasty; var intro=p.feature.get('简介')||''; var prv=intro.length>60?intro.substring(0,60)+'...':intro; h+='<div class="poet-card" onclick="showPoetDetail(\''+escHtml(lk)+'\','+i+',\''+escHtml(dynasty)+'\')" style="padding:15px;margin:10px 0;background:rgba(201,168,76,0.06);border-radius:12px;cursor:pointer;border:1px solid rgba(255,215,150,0.15);"><div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#ffd796;font-weight:bold;">'+nm+'</span><span style="color:#ffffff;font-size:12px;">'+pd+'</span></div>'; if(prv) h+='<div style="color:#ffffff;font-size:12px;">'+prv+'</div>'; h+='</div>'; }); h+='</div>'; var pop=getLevelPopup(); pop.innerHTML=h; pop.style.display='block'; centerPopup(pop); }
+        function showPoetDetail(lk,idx,dynasty){ var g=currentLocationGroups[lk]; if(!g) return; var pts=dynasty==='all'?g.allFeatures:g.dynasties[dynasty]; if(!pts||!pts[idx]) return; var p=pts[idx],f=p.feature; highlightPoetOnMap(f); var nm=f.get('姓名')||'未知',dn=f.get('朝代')||p.dynasty,on=f.get('籍贯(原名)')||'',mn=f.get('籍贯(现代)')||''; var intro=f.get('简介')||'暂无简介',works=f.get('主要作品')||'暂无作品信息'; var h='<div style="background:linear-gradient(135deg,#0d1f3a,#1a3050);padding:18px;color:#ffd796;display:flex;justify-content:space-between;align-items:center;border-radius:20px 20px 0 0;">'; h+='<div style="display:flex;align-items:center;gap:10px;"><span onclick="showLevel2Poets(\''+escHtml(dynasty)+'\',\''+escHtml(lk)+'\')" style="cursor:pointer;font-size:20px;color:#ffffff;">◀</span><h3 style="margin:0;">'+nm+'</h3></div>'; h+='<span onclick="closeLevelPopup()" style="cursor:pointer;font-size:24px;color:#ffffff;">&times;</span></div>'; h+='<div style="padding:20px;background:rgba(5,15,30,0.98);border-radius:0 0 20px 20px;max-height:500px;overflow-y:auto;line-height:1.9;color:#ffffff;">'; if(dn) h+='<p><strong style="color:#ffd796;">朝代：</strong>'+dn+'</p>'; if(on) h+='<p><strong style="color:#ffd796;">籍贯(原名)：</strong>'+on+'</p>'; if(mn) h+='<p><strong style="color:#ffd796;">籍贯(现代)：</strong>'+mn+'</p>'; h+='<hr style="border-color:rgba(255,215,150,0.2);"><p><strong style="color:#ffd796;">简介：</strong><br>'+intro+'</p>'; h+='<hr style="border-color:rgba(255,215,150,0.2);"><p><strong style="color:#ffd796;">主要作品：</strong><br>'+works+'</p></div>'; var pop=getLevelPopup(); pop.innerHTML=h; pop.style.display='block'; centerPopup(pop); }
+        function goBackToLevel1(lk){ if(currentLocationGroups&&currentLocationGroups[lk]) showLevel1Popup(currentLocationGroups,lk,null); }
+        function highlightPoetOnMap(feature){ if(!feature) return; try{ var gm=feature.getGeometry?feature.getGeometry():null; if(gm&&gm.getCoordinates){ map.getView().animate({ center:gm.getCoordinates(),zoom:14,duration:1000 }); } }catch(e){} }
+        function closeLevelPopup(){ var p=document.getElementById('level-popup'); if(p) p.style.display='none'; resetAllDynasty(); }
+        function getLevelPopup(){ var p=document.getElementById('level-popup'); if(!p){ p=document.createElement('div'); p.id='level-popup'; p.style.cssText='display:none;position:fixed;z-index:2002;background:rgba(5,15,30,0.98);backdrop-filter:blur(25px);border-radius:20px;width:460px;max-width:90vw;max-height:80vh;overflow-y:auto;border:1px solid rgba(255,215,150,0.4);box-shadow:0 20px 60px rgba(0,0,0,0.6);color:#ffffff!important;'; document.body.appendChild(p); } return p; }
+        function centerPopup(popup){ popup.style.left='50%'; popup.style.top='50%'; popup.style.transform='translate(-50%,-50%)'; }
+
+        function showOverview(){ var poets=[]; for(var k in dynastyLayers){ var l=dynastyLayers[k]; if(l&&l.getSource){ try{ var fs=l.getSource().getFeatures(); for(var i=0;i<fs.length;i++){ var n=fs[i].get('姓名'); if(n) poets.push({ name:n,dynasty:k,feature:fs[i],layer:l }); } }catch(e){} } } var ord=['周','汉','三国','五代十国','唐','宋','元','明','清']; poets.sort(function(a,b){ return ord.indexOf(a.dynasty)-ord.indexOf(b.dynasty)||a.name.localeCompare(b.name); }); overviewPoets=poets; var h='<div style="background:linear-gradient(135deg,#0d1f3a,#1a3050);padding:18px;color:#ffd796;display:flex;justify-content:space-between;border-radius:20px 20px 0 0;"><h3 style="margin:0;">📋 文人总览 ('+poets.length+'人)</h3><span onclick="closeOverviewPopup()" style="cursor:pointer;font-size:24px;color:#ffffff;">&times;</span></div>'; h+='<div style="padding:20px;max-height:400px;overflow-y:auto;background:rgba(5,15,30,0.98);border-radius:0 0 20px 20px;color:#ffffff;">'; var cur=''; poets.forEach(function(p,i){ if(p.dynasty!==cur){ cur=p.dynasty; h+='<div style="font-weight:bold;color:#ffd796;margin-top:15px;">🏛️ '+cur+'</div>'; } h+='<span onclick="selectPoetFromOverview('+i+')" style="display:inline-block;padding:6px 12px;margin:4px;background:rgba(201,168,76,0.12);border-radius:20px;cursor:pointer;color:#ffffff;font-size:13px;">'+p.name+'</span>'; }); h+='</div>'; var pop=document.getElementById('overview-popup'); if(!pop){ pop=document.createElement('div'); pop.id='overview-popup'; pop.style.cssText='display:block;position:fixed;z-index:2001;background:rgba(5,15,30,0.98);border-radius:20px;width:520px;max-width:90vw;border:1px solid rgba(255,215,150,0.4);color:#ffffff;'; document.body.appendChild(pop); } pop.innerHTML=h; pop.style.display='block'; centerPopup(pop); }
+        function closeOverviewPopup(){ var p=document.getElementById('overview-popup'); if(p) p.remove(); resetAllDynasty(); }
+        function selectPoetFromOverview(i){ var p=overviewPoets[i]; if(!p) return; closeOverviewPopup(); var loc=p.feature.get('籍贯(现代)')||p.feature.get('籍贯(原名)')||'未知地点'; var tg={}; tg[loc]={ location:loc,dynasties:{},allFeatures:[p] }; tg[loc].dynasties[p.dynasty]=[p]; currentLocationGroups=tg; showPoetDetail(loc,0,p.dynasty); }
+
+        function searchPoet(){ var kw=document.getElementById('search-input').value.trim(); var res=document.getElementById('search-results'); if(!kw){ res.style.display='none'; return; } searchResultsData=[]; for(var k in dynastyLayers){ var l=dynastyLayers[k]; if(l&&l.getSource){ try{ l.getSource().getFeatures().forEach(function(f){ var n=f.get('姓名'); if(n&&n.indexOf(kw)!==-1){ searchResultsData.push({ feature:f,layer:l,dynasty:k,name:n }); } }); }catch(e){} } } if(searchResultsData.length===1){ var p=searchResultsData[0]; var loc=p.feature.get('籍贯(现代)')||p.feature.get('籍贯(原名)')||'未知地点'; var tg={}; tg[loc]={ location:loc,dynasties:{},allFeatures:[p] }; tg[loc].dynasties[p.dynasty]=[p]; currentLocationGroups=tg; showPoetDetail(loc,0,p.dynasty); res.style.display='none'; } else if(searchResultsData.length>1){ var h='<div style="color:#ffffff;padding:8px;">找到 <strong style="color:#ffd796;">'+searchResultsData.length+'</strong> 位：</div>'; searchResultsData.forEach(function(p,i){ h+='<div onclick="selectSearchResult('+i+')" style="padding:10px;background:rgba(201,168,76,0.08);margin:5px 0;border-radius:20px;cursor:pointer;color:#ffffff;"><strong>'+p.name+'</strong> ('+p.dynasty+')</div>'; }); res.innerHTML=h; res.style.display='block'; } else { res.innerHTML='<div style="color:#ffffff;padding:8px;">未找到</div>'; res.style.display='block'; } }
+        function selectSearchResult(i){ var p=searchResultsData[i]; if(!p) return; var loc=p.feature.get('籍贯(现代)')||p.feature.get('籍贯(原名)')||'未知地点'; var tg={}; tg[loc]={ location:loc,dynasties:{},allFeatures:[p] }; tg[loc].dynasties[p.dynasty]=[p]; currentLocationGroups=tg; showPoetDetail(loc,0,p.dynasty); document.getElementById('search-results').style.display='none'; document.getElementById('search-input').value=''; }
+
+        // ===== 团队介绍弹窗 =====
+        function showTeamIntro(){
+            closeTeamPopup();
+            var h='<div style="background:linear-gradient(135deg,#0d1f3a,#1a3050);padding:18px;color:#ffd796;display:flex;justify-content:space-between;align-items:center;border-radius:20px 20px 0 0;">';
+            h+='<h3 style="margin:0;">👥 关于我们</h3>';
+            h+='<span onclick="closeTeamPopup()" style="cursor:pointer;font-size:24px;color:#ffffff;">&times;</span></div>';
+            h+='<div style="padding:20px;background:rgba(5,15,30,0.98);border-radius:0 0 20px 20px;max-height:500px;overflow-y:auto;color:#ffffff;line-height:2;font-size:14px;">';
+            h+='<p style="color:#ffd796;font-weight:bold;">📌 沱江文脉小组</p>';
+            h+='<p>本项目由沱江文脉小组携手打造，指导老师为<strong style="color:#ffd796;">梁明玉</strong>，小组负责人<strong style="color:#ffd796;">赵菊</strong>，成员包含徐心乐、周钱思怡、郭馨瑶、邓楚楚、王渝、罗莉玮。（姓名排名不分先后）</p>';
+            h+='<p>全体成员均为大一在读学生，立足沱江流域地域文化，各自整理文史资料、整合地理数据，完成本次人文历史地图制作。我们致力于打造免费、开放的文史查阅资源，为沱江文脉研究者、文学爱好者提供便捷高效的资料参考与学习助力。</p>';
+            h+='<p>由于组员学识尚浅，在学术考究与技术实操方面仍有诸多不足，内容难免存在疏漏与欠缺，敬请各位谅解海涵。若发现内容错误、信息遗漏，或有补充建议与优化意见，欢迎通过邮箱联系：</p>';
+            h+='<p style="text-align:center;"><a href="mailto:3525130293@qq.com" style="color:#ffd796;font-size:16px;text-decoration:underline;">📧 3525130293@qq.com</a></p>';
+            h+='<p>联系我们指正交流，我们将及时完善修订。</p>';
+            h+='</div>';
+            var pop=document.createElement('div'); pop.id='team-popup'; pop.style.cssText='display:block;position:fixed;z-index:3000;background:rgba(5,15,30,0.98);backdrop-filter:blur(25px);border-radius:20px;width:500px;max-width:90vw;border:1px solid rgba(255,215,150,0.4);box-shadow:0 20px 60px rgba(0,0,0,0.6);color:#ffffff;left:50%;top:50%;transform:translate(-50%,-50%);'; pop.innerHTML=h; document.body.appendChild(pop); teamPopup=pop;
+        }
+        function closeTeamPopup(){ if(teamPopup){ teamPopup.remove(); teamPopup=null; } }
+        document.addEventListener('click',function(e){ if(teamPopup&&!teamPopup.contains(e.target)&&e.target.id!=='team-credit'){ closeTeamPopup(); } });
+        document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ closeLevelPopup(); closeOverviewPopup(); closeTeamPopup(); } });
+
+        (function waitForAll(){ if(window.map&&typeof lyr__1!=='undefined'){ doInit(); } else { setTimeout(waitForAll,300); } })();
+        </script>
+    </body>
+</html>
